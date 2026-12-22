@@ -113,6 +113,19 @@ also an option that controls if that checkbox is enabled by default -
 If you don't want two search modes, simply remove ``search_fields`` from your
 ModelAdmin class.
 
+The search mode toggle state is remembered in the browser, so the last choice
+is restored when a changelist is opened without the ``q-l`` parameter in the
+URL. URL parameter remains the source of truth when it is present. You can
+turn this off with the ``djangoql_browser_remember_toggle_choice`` option (set
+to ``True`` by default):
+
+.. code:: python
+
+    @admin.register(Book)
+    class BookAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
+        search_fields = ('title', 'author__name')
+        djangoql_browser_remember_toggle_choice = False
+
 Language reference
 ------------------
 
