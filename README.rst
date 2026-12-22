@@ -113,11 +113,12 @@ also an option that controls if that checkbox is enabled by default -
 If you don't want two search modes, simply remove ``search_fields`` from your
 ModelAdmin class.
 
-The search mode toggle state can be remembered in the browser, so the last
-choice is restored when a changelist is opened without the ``q-l`` parameter
-in the URL. URL parameter remains the source of truth when it is present. To
-enable this, set the ``djangoql_browser_remember_toggle_choice`` option (set
-to ``False`` by default):
+The search mode toggle state can be remembered in the browser, separately for
+each changelist, so the last choice is restored when that changelist is opened
+without the ``q-l`` parameter in the URL. URL parameter remains the source of
+truth when it is present. To enable this, set the
+``djangoql_browser_remember_toggle_choice`` option (set to ``False`` by
+default):
 
 .. code:: python
 
