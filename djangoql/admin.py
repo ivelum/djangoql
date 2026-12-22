@@ -131,7 +131,7 @@ class DjangoQLSearchMixin(object):
                     js.append('djangoql/js/completion_admin_toggle_off.js')
                 if self.djangoql_browser_remember_toggle_choice:
                     js.append(
-                        'djangoql/js/completion_admin_toggle_remember.js'
+                        'djangoql/js/completion_admin_toggle_remember.js',
                     )
             js.append('djangoql/js/completion_admin.js')
             media += Media(
