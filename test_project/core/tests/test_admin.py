@@ -3,6 +3,8 @@ import json
 from django.contrib.auth.models import User
 from django.test import TestCase
 
+from core.admin import CustomUserAdmin
+
 
 try:
     from django.core.urlresolvers import reverse
@@ -112,6 +114,31 @@ class DjangoQLAdminTest(TestCase):
             'has_next': False,
             'items': [],
         })
+
+    def test_browser_remember_toggle_choice_media(self):
+        self.assertTrue(self.client.login(**self.credentials))
+        url = reverse('admin:auth_user_changelist')
+        response = self.client.get(url)
+        self.assertEqual(200, response.status_code)
+        content = response.content.decode('utf8')
+        self.assertIn('djangoql/js/completion_admin_toggle.js', content)
+        self.assertNotIn(
+            'djangoql/js/completion_admin_toggle_no_remember.js',
+            content,
+        )
+
+        # opt-out must include the extra JS file that disables persistence
+        CustomUserAdmin.djangoql_browser_remember_toggle_choice = False
+        try:
+            response = self.client.get(url)
+            self.assertEqual(200, response.status_code)
+            content = response.content.decode('utf8')
+            self.assertIn(
+                'djangoql/js/completion_admin_toggle_no_remember.js',
+                content,
+            )
+        finally:
+            CustomUserAdmin.djangoql_browser_remember_toggle_choice = True
 
     def test_query(self):
         url = reverse('admin:core_book_changelist') + '?q=price=0'
