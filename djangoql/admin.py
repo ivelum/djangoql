@@ -48,7 +48,7 @@ class DjangoQLSearchMixin(object):
     search_fields = ('_djangoql',)  # just a stub to have search input displayed
     djangoql_completion = True
     djangoql_completion_enabled_by_default = True
-    djangoql_browser_remember_toggle_choice = True
+    djangoql_browser_remember_toggle_choice = False
     djangoql_schema = DjangoQLSchema
     djangoql_syntax_help_template = 'djangoql/syntax_help.html'
 
@@ -129,9 +129,9 @@ class DjangoQLSearchMixin(object):
                 js.append('djangoql/js/completion_admin_toggle.js')
                 if not self.djangoql_completion_enabled_by_default:
                     js.append('djangoql/js/completion_admin_toggle_off.js')
-                if not self.djangoql_browser_remember_toggle_choice:
+                if self.djangoql_browser_remember_toggle_choice:
                     js.append(
-                        'djangoql/js/completion_admin_toggle_no_remember.js'
+                        'djangoql/js/completion_admin_toggle_remember.js'
                     )
             js.append('djangoql/js/completion_admin.js')
             media += Media(

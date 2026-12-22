@@ -123,22 +123,22 @@ class DjangoQLAdminTest(TestCase):
         content = response.content.decode('utf8')
         self.assertIn('djangoql/js/completion_admin_toggle.js', content)
         self.assertNotIn(
-            'djangoql/js/completion_admin_toggle_no_remember.js',
+            'djangoql/js/completion_admin_toggle_remember.js',
             content,
         )
 
-        # opt-out must include the extra JS file that disables persistence
-        CustomUserAdmin.djangoql_browser_remember_toggle_choice = False
+        # opt-in must include the extra JS file that enables persistence
+        CustomUserAdmin.djangoql_browser_remember_toggle_choice = True
         try:
             response = self.client.get(url)
             self.assertEqual(200, response.status_code)
             content = response.content.decode('utf8')
             self.assertIn(
-                'djangoql/js/completion_admin_toggle_no_remember.js',
+                'djangoql/js/completion_admin_toggle_remember.js',
                 content,
             )
         finally:
-            CustomUserAdmin.djangoql_browser_remember_toggle_choice = True
+            CustomUserAdmin.djangoql_browser_remember_toggle_choice = False
 
     def test_query(self):
         url = reverse('admin:core_book_changelist') + '?q=price=0'
