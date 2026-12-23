@@ -30,8 +30,9 @@
   DjangoQL.DOMReady(function () {
     // use '-' in the param name to prevent conflicts with any model field name
     var QLParamName = 'q-l';
+    var QLStorageKey = 'djangoql-toggle:' + window.location.pathname;
+    var QLChoice;
     var QLEnabled;
-    var QLEnabledInURL;
     var QLInput;
     var QLToggle;
     var QLPlaceholder = 'Advanced search with Query Language';
@@ -45,16 +46,37 @@
     }
     originalPlaceholder = input.placeholder;
 
-    QLEnabledInURL = parseQueryString()[QLParamName];
-    if (QLEnabledInURL === 'on') {
-      QLEnabled = true;
-    } else if (QLEnabledInURL === 'off') {
-      QLEnabled = false;
-    } else {
-      QLEnabled = Boolean(DjangoQL._toggleOnByDefault);
+    function loadTogglePreference() {
+      if (!DjangoQL._browserRememberToggleChoice) {
+        return null;
+      }
+      try {
+        return window.localStorage.getItem(QLStorageKey);
+      } catch (e) {
+        return null;
+      }
     }
 
+    function saveTogglePreference(value) {
+      if (!DjangoQL._browserRememberToggleChoice) {
+        return;
+      }
+      try {
+        window.localStorage.setItem(QLStorageKey, value);
+      } catch (e) {
+        // storage unavailable, keep URL and defaults as the only source
+      }
+    }
+
+    QLChoice = parseQueryString()[QLParamName];
+    if (QLChoice !== 'on' && QLChoice !== 'off') {
+      QLChoice = loadTogglePreference();
+    }
+    QLEnabled = QLChoice === 'on' ||
+      (QLChoice !== 'off' && Boolean(DjangoQL._toggleOnByDefault));
+
     function onCompletionToggle(e) {
+      saveTogglePreference(e.target.checked ? 'on' : 'off');
       if (e.target.checked) {
         djangoQL.enableCompletion();
         QLInput.value = 'on';
