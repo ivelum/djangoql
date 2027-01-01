@@ -1,13 +1,59 @@
 import json
 
+from django.contrib import admin
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.contrib.messages.storage.fallback import FallbackStorage
+from django.test import RequestFactory, TestCase
+
+from djangoql.admin import DjangoQLSearchMixin
+
+from ..models import Book
 
 
 try:
     from django.core.urlresolvers import reverse
 except ImportError:  # Django 2.0
     from django.urls import reverse
+
+
+TOGGLE_JS_PATH = 'djangoql/js/completion_admin_toggle.js'
+
+
+class GetSearchFieldsAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
+    def get_search_fields(self, request):
+        return ('name',)
+
+
+class RequestUserSearchFieldsAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
+    def get_search_fields(self, request):
+        if request.user.is_superuser:
+            return ('name',)
+        return ('author__username',)
+
+
+class DefaultSearchAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
+    pass
+
+
+class LegacySearchModeToggleAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
+    search_fields = ('name',)
+
+    def search_mode_toggle_enabled(self):
+        return True
+
+
+class VarArgsSearchModeToggleAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
+    search_fields = ('name',)
+
+    def search_mode_toggle_enabled(self, *args):
+        return True
+
+
+class RaisingTypeErrorAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
+    search_fields = ('name',)
+
+    def search_mode_toggle_enabled(self, request=None):
+        raise TypeError('boom')
 
 
 class DjangoQLAdminTest(TestCase):
@@ -119,3 +165,133 @@ class DjangoQLAdminTest(TestCase):
         response = self.client.get(url)
         # There should be no error at least
         self.assertEqual(200, response.status_code)
+
+
+class SearchModeToggleTestCase(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user = User.objects.create_superuser(
+            username='test',
+            email='herp@derp.rr',
+            password='lol',
+        )
+        self.murder = Book.objects.create(
+            name='Murder',
+            author=self.user,
+        )
+        Book.objects.create(
+            name='Comedy',
+            author=self.user,
+        )
+
+    def make_request(self, data=None, with_user=True):
+        request = self.factory.get('/admin/core/book/', data or {})
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        if with_user:
+            request.user = self.user
+        return request
+
+    def test_get_search_fields_enables_toggle(self):
+        model_admin = GetSearchFieldsAdmin(Book, admin.site)
+        request = self.make_request()
+        self.assertTrue(model_admin.search_mode_toggle_enabled(request))
+        self.assertTrue(model_admin.search_mode_toggle_enabled())
+        self.assertIn(TOGGLE_JS_PATH, str(model_admin.media))
+
+    def test_get_search_fields_search_results(self):
+        model_admin = GetSearchFieldsAdmin(Book, admin.site)
+        queryset = Book.objects.all()
+        request = self.make_request()
+        results, _ = model_admin.get_search_results(
+            request,
+            queryset,
+            'Murder',
+        )
+        self.assertEqual(list(results), [self.murder])
+
+        request = self.make_request({'q-l': 'on'})
+        results, _ = model_admin.get_search_results(
+            request,
+            queryset,
+            'name="Murder"',
+        )
+        self.assertEqual(list(results), [self.murder])
+
+    def test_request_user_search_fields(self):
+        model_admin = RequestUserSearchFieldsAdmin(Book, admin.site)
+        request = self.make_request()
+        self.assertTrue(model_admin.search_mode_toggle_enabled(request))
+        results, _ = model_admin.get_search_results(
+            request,
+            Book.objects.all(),
+            'Murder',
+        )
+        self.assertEqual(list(results), [self.murder])
+        # media has no request: falls back instead of crashing
+        self.assertNotIn(TOGGLE_JS_PATH, str(model_admin.media))
+
+    def test_request_user_search_fields_attribute_error(self):
+        model_admin = RequestUserSearchFieldsAdmin(Book, admin.site)
+        request = self.make_request(with_user=False)
+        with self.assertRaises(AttributeError):
+            model_admin.search_mode_toggle_enabled(request)
+        with self.assertRaises(AttributeError):
+            model_admin.get_search_results(
+                request,
+                Book.objects.all(),
+                'Murder',
+            )
+
+    def test_default_search_admin(self):
+        model_admin = DefaultSearchAdmin(Book, admin.site)
+        request = self.make_request()
+        self.assertFalse(model_admin.search_mode_toggle_enabled())
+        self.assertFalse(model_admin.search_mode_toggle_enabled(request))
+        self.assertNotIn(TOGGLE_JS_PATH, str(model_admin.media))
+        results, _ = model_admin.get_search_results(
+            request,
+            Book.objects.all(),
+            'name="Murder"',
+        )
+        self.assertEqual(list(results), [self.murder])
+
+    def test_legacy_search_mode_toggle_enabled(self):
+        model_admin = LegacySearchModeToggleAdmin(Book, admin.site)
+        queryset = Book.objects.all()
+        request = self.make_request()
+        results, _ = model_admin.get_search_results(
+            request,
+            queryset,
+            'Murder',
+        )
+        self.assertEqual(list(results), [self.murder])
+
+        request = self.make_request({'q-l': 'on'})
+        results, _ = model_admin.get_search_results(
+            request,
+            queryset,
+            'name="Murder"',
+        )
+        self.assertEqual(list(results), [self.murder])
+        self.assertIn(TOGGLE_JS_PATH, str(model_admin.media))
+
+    def test_varargs_search_mode_toggle_enabled(self):
+        model_admin = VarArgsSearchModeToggleAdmin(Book, admin.site)
+        request = self.make_request()
+        results, _ = model_admin.get_search_results(
+            request,
+            Book.objects.all(),
+            'Murder',
+        )
+        self.assertEqual(list(results), [self.murder])
+
+    def test_search_mode_toggle_type_error_propagates(self):
+        model_admin = RaisingTypeErrorAdmin(Book, admin.site)
+        request = self.make_request()
+        with self.assertRaises(TypeError):
+            model_admin.get_search_results(
+                request,
+                Book.objects.all(),
+                'Murder',
+            )

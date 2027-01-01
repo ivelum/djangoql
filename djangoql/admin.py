@@ -1,3 +1,4 @@
+import inspect
 import json
 
 from django.contrib import messages
@@ -51,11 +52,31 @@ class DjangoQLSearchMixin(object):
     djangoql_schema = DjangoQLSchema
     djangoql_syntax_help_template = 'djangoql/syntax_help.html'
 
-    def search_mode_toggle_enabled(self):
+    def search_mode_toggle_enabled(self, request=None):
         # If search fields were defined on a child ModelAdmin instance,
         # we suppose that the developer wants two search modes and therefore
         # enable search mode toggle
-        return self.search_fields != DjangoQLSearchMixin.search_fields
+        get_search_fields = getattr(self, 'get_search_fields', None)
+        if callable(get_search_fields):
+            try:
+                search_fields = get_search_fields(request)
+            except AttributeError:
+                if request is not None:
+                    raise
+                search_fields = self.search_fields
+        else:
+            search_fields = self.search_fields
+        return search_fields != DjangoQLSearchMixin.search_fields
+
+    def _call_search_mode_toggle_enabled(self, request):
+        getargspec = (
+            getattr(inspect, 'getfullargspec', None) or
+            inspect.getargspec
+        )
+        spec = getargspec(self.search_mode_toggle_enabled)
+        if len(spec.args) > 1 or spec.varargs is not None:
+            return self.search_mode_toggle_enabled(request)
+        return self.search_mode_toggle_enabled()
 
     def djangoql_search_enabled(self, request):
         return request.GET.get(DJANGOQL_SEARCH_MARKER, '').lower() == 'on'
@@ -65,7 +86,7 @@ class DjangoQLSearchMixin(object):
 
     def get_search_results(self, request, queryset, search_term):
         if (
-            self.search_mode_toggle_enabled() and
+            self._call_search_mode_toggle_enabled(request) and
             not self.djangoql_search_enabled(request)
         ):
             return super(DjangoQLSearchMixin, self).get_search_results(
